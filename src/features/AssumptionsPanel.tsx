@@ -38,7 +38,7 @@ export function AssumptionsPanel() {
     >
       <p className="muted">
         These numbers are illustrative inputs, not benchmarks. They drive every cost and schedule figure in the demo, so changing
-        them changes both scenarios. Cost avoided is a counterfactual estimate and is never added to observed CoPQ.
+        them changes both scenarios. Cost avoided is a counterfactual estimate and is never added to modeled CoPQ.
       </p>
       <div className="assump-grid">
         <div>

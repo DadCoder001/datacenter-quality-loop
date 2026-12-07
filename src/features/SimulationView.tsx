@@ -62,7 +62,7 @@ function ScenarioPanel({ title, subtitle, ds, day, a, variant, linkIssues }: { t
       </div>
       <div className="kpi-row">
         <Kpi id={`${variant}-reported`} label="Issues reported / open" value={`${state.reportedIssues} / ${state.openIssues}`} />
-        <Kpi id={`${variant}-copq`} label="Observed CoPQ" value={fmtUsd(state.copqTotal)} tone={variant === 'off' ? 'bad' : undefined} />
+        <Kpi id={`${variant}-copq`} label="Modeled CoPQ" value={fmtUsd(state.copqTotal)} tone={variant === 'off' ? 'bad' : undefined} />
         <Kpi id={`${variant}-ready`} label="Forecast ready-for-service" value={`Day ${Math.round(state.forecastReadyDay * 10) / 10}`} sub={slip > 0 ? `+${slip} days vs plan` : 'on plan'} tone={slip >= a.atRiskSlipDays ? 'bad' : undefined} />
         <Kpi id={`${variant}-risk`} label="Milestones at risk" value={atRisk} sub={`${state.actions.overdue} overdue actions`} />
       </div>
@@ -184,11 +184,11 @@ export function SimulationView() {
         <ScenarioPanel title="With closed-loop learning" subtitle="Click a marker to open the issue" ds={onDs} day={day} a={a} variant="on" linkIssues />
       </div>
 
-      <Card title="Observed vs. estimated" className="avoided" >
+      <Card title="Modeled costs vs. counterfactual" className="avoided" >
         <div className="kpi-row">
-          <Kpi id="avoided" label="Estimated cost avoided so far" value={fmtUsd(avoided.total)} sub="Counterfactual estimate under the assumptions below; kept separate from observed CoPQ" tone="good" />
+          <Kpi id="avoided" label="Estimated cost avoided so far" value={fmtUsd(avoided.total)} sub="Counterfactual estimate under the assumptions below; kept separate from modeled CoPQ" tone="good" />
           <Kpi label="…from earlier detection" value={fmtUsd(avoided.fromEarlierDetection)} sub="Same issue, found in an earlier phase" />
-          <Kpi label="…from prevented repeats" value={fmtUsd(avoided.fromPrevention)} sub="Repeat issues avoided by an applied lesson" />
+          <Kpi label="…from prevented repeats" value={fmtUsd(avoided.fromPrevention)} sub="Simulated repeat issues avoided under the scenario" />
         </div>
         <p className="muted">
           Impact on total cost of ownership (TCO) is potential only: fewer defects handed to operations should reduce later repair and
@@ -197,7 +197,7 @@ export function SimulationView() {
       </Card>
 
       <div className="charts">
-        <Card title="Cumulative observed CoPQ">
+        <Card title="Cumulative modeled CoPQ">
           <div className="chart" data-testid="chart-copq">
             <ResponsiveContainer width="100%" height={220}>
               <LineChart data={series} margin={{ left: 8, right: 16, top: 8 }}>

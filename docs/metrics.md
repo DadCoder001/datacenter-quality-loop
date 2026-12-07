@@ -11,7 +11,7 @@ All metrics are pure functions in `src/domain/metrics.ts`, evaluated at the sele
 | Overdue actions | Open actions with a due day before `asOfDay` |
 | Action completion | Completed actions / total actions (preventative shown separately) |
 | Repeat-issue rate | Issues whose family was already seen / reported issues |
-| Observed CoPQ | Sum of recorded rework labor, materials, retest and delay cost, scaled by the detection-phase multiplier |
+| Modeled CoPQ | Base rework labor, materials and retest multiplied by the detection-phase multiplier, plus modeled delay cost. These are assumption-based estimates, not actual expenditures. |
 | Delay cost | Delay days × delay cost per day; delay days = phase delay days × issue delay weight |
 | Milestone slip | Schedule overlap factor × delay days of issues detected at or before the milestone's phase |
 | At risk | Forecast slip greater than the at-risk threshold |

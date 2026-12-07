@@ -11,7 +11,9 @@ import {
   detectionLagPhases,
   fmtUsd,
   issueCost,
+  latestTestAttempt,
   statusAt,
+  testPassed,
   totalCost,
 } from '../domain/metrics';
 import type { Action, Issue, Severity } from '../domain/types';
@@ -167,6 +169,51 @@ function LessonForm({ issue }: { issue: Issue }) {
   );
 }
 
+function CommissioningCard({ issue, day }: { issue: Issue; day: number }) {
+  const record = useStore((s) => s.recordRetest);
+  const [duration, setDuration] = useState('');
+  const [evidence, setEvidence] = useState('');
+  const [message, setMessage] = useState('');
+  const test = issue.commissioningTest;
+  if (!test) return null;
+  const attempts = test.attempts.filter((attempt) => attempt.day <= day);
+  const latest = latestTestAttempt(issue, day);
+  const ready = testPassed(issue, day) && statusAt(issue, day) === 'verified' && issue.verification?.effective === true;
+  return (
+    <Card title="UPS commissioning evidence and handover">
+      <p className="muted">Fictional example only; criteria are project-specific, not an operating procedure or facility certification.</p>
+      <p><strong>Requirement:</strong> {test.requirement}</p>
+      <table className="table" data-testid="commissioning-attempts">
+        <thead><tr><th>Test</th><th>Day</th><th>Duration</th><th>Result</th><th>Evidence</th></tr></thead>
+        <tbody>{attempts.map((attempt, index) => (
+          <tr key={index}><td>{index === 0 ? 'Initial test' : 'Retest'}</td><td>{attempt.day}</td>
+            <td>{attempt.durationMinutes} min</td><td>{attempt.durationMinutes >= test.minimumMinutes ? 'Pass' : 'Fail'}</td><td>{attempt.evidence}</td></tr>
+        ))}</tbody>
+      </table>
+      {statusAt(issue, day) === 'verified' && !testPassed(issue, day) ? <p>Recording a retest reopens this previously verified issue because its required passing retest is missing.</p> : null}
+      {statusAt(issue, day) === 'actions_open' || (statusAt(issue, day) === 'verified' && !testPassed(issue, day)) ? (
+        <div className="form">
+          <label className="field"><span>Retest duration (minutes)</span><input type="number" min="0" step="any" value={duration} onChange={(e) => setDuration(e.target.value)} /></label>
+          <label className="field wide"><span>Retest evidence</span><input value={evidence} onChange={(e) => setEvidence(e.target.value)} /></label>
+          {message ? <p role="alert" className="error wide">{message}</p> : null}
+          <div className="form-actions wide"><button type="button" className="btn" onClick={() => {
+            const result = record(issue.id, duration.trim() ? Number(duration) : NaN, evidence);
+            if (!result.ok) setMessage(result.reason ?? 'Unable to record retest.');
+            else { setMessage(''); setDuration(''); setEvidence(''); }
+          }}>Record retest</button></div>
+        </div>
+      ) : null}
+      <h3>UPS handover item: {ready ? 'Ready' : 'Not ready'}</h3>
+      <ul>
+        <li>Passing retest evidence: {testPassed(issue, day) ? `available (day ${latest?.day})` : 'outstanding'}</li>
+        <li>Effective issue verification: {statusAt(issue, day) === 'verified' && issue.verification?.effective ? 'complete' : 'outstanding'}</li>
+        <li>Operator training and any seasonal tests: deferred in this example; tracked separately, not assessed here.</li>
+      </ul>
+      <p className="muted">This is one equipment handover item, not an assessment of overall facility readiness.</p>
+    </Card>
+  );
+}
+
 export function IssueWorkspace({ id }: { id: string }) {
   const issues = useStore((s) => s.issues);
   const actions = useStore((s) => s.actions);
@@ -198,7 +245,7 @@ export function IssueWorkspace({ id }: { id: string }) {
     const src = issues.find((i) => i.id === l.sourceIssueId);
     return l.family === issue.family && src && src.verifiedDay !== undefined && src.verifiedDay <= day && src.id !== issue.id;
   });
-  const ownLesson = lessons.find((l) => l.id === issue.lessonId && l.sourceIssueId === issue.id);
+  const ownLesson = status === 'verified' ? lessons.find((l) => l.id === issue.lessonId && l.sourceIssueId === issue.id) : undefined;
   const rc = issue.rootCauseDay !== undefined && issue.rootCauseDay <= day ? issue.rootCause : undefined;
   const mine = actionsVisible(actions, day).filter((x) => x.issueId === issue.id);
   const allDone = mine.length > 0 && mine.every((x) => actionDone(x, day));
@@ -220,6 +267,7 @@ export function IssueWorkspace({ id }: { id: string }) {
         </div>
       </div>
       <Stepper issue={issue} day={day} />
+      {issue.commissioningTest ? <CommissioningCard issue={issue} day={day} /> : null}
 
       <div className="two-col">
         <Card title="Details">
@@ -240,11 +288,11 @@ export function IssueWorkspace({ id }: { id: string }) {
               <tr><td>Materials</td><td>{fmtUsd(observed.materials)}</td></tr>
               <tr><td>Retest</td><td>{fmtUsd(observed.retest)}</td></tr>
               <tr><td>Schedule delay</td><td>{fmtUsd(observed.delay)}</td></tr>
-              <tr><th>Observed CoPQ</th><th>{fmtUsd(totalCost(observed))}</th></tr>
+              <tr><th>Modeled CoPQ</th><th>{fmtUsd(totalCost(observed))}</th></tr>
             </tbody>
           </table>
           {lag > 0 ? (
-            <p className="muted">Estimate if caught in {phaseLabel(issue.introducedPhase)}: {fmtUsd(totalCost(early))} (assumption-based; not part of observed CoPQ).</p>
+            <p className="muted">Estimate if caught in {phaseLabel(issue.introducedPhase)}: {fmtUsd(totalCost(early))} (counterfactual; not part of modeled CoPQ).</p>
           ) : null}
         </Card>
       </div>

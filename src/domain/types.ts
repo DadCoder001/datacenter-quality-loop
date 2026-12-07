@@ -37,6 +37,18 @@ export interface Verification {
   effective: boolean;
 }
 
+export interface TestAttempt {
+  day: number;
+  durationMinutes: number;
+  evidence: string;
+}
+
+export interface CommissioningTest {
+  requirement: string;
+  minimumMinutes: number;
+  attempts: TestAttempt[];
+}
+
 export interface Issue {
   id: string;
   templateId?: string;
@@ -55,6 +67,7 @@ export interface Issue {
   evidence: string[];
   rootCause?: RootCause;
   verification?: Verification;
+  commissioningTest?: CommissioningTest;
   baseCost: BaseCost;
   delayWeight: number;
   lessonId?: string;

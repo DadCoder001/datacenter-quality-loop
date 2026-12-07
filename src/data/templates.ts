@@ -237,6 +237,7 @@ export const TEMPLATES: Template[] = [
     evidence: ['Load test curves', 'Receiving records'],
     corrective: 'Replace affected cells and retest string.',
     preventative: 'Add storage logs and state-of-charge checks at receiving.',
+    lessonId: 'L06',
   },
   {
     id: 'T18', title: 'Integrated systems test: generator transfer sequence timing out of limits',
@@ -326,4 +327,6 @@ export const LESSON_TEMPLATES: LessonTemplate[] = [
     summary: 'Require zero hard clashes and named interface owners per zone before drawings are issued for construction.' },
   { id: 'L05', title: 'Hold points and witness plan for long-lead equipment', family: 'Supplier quality', sourceTemplateId: 'T05',
     summary: 'Write hold points and a witnessed FAT into purchase orders; release shipment only after QA records are complete.' },
+  { id: 'L06', title: 'Battery receiving and storage checks', family: 'Supplier quality', sourceTemplateId: 'T17',
+    summary: 'Add project-specific storage logs and state-of-charge checks to the receiving plan for future battery deliveries.' },
 ];

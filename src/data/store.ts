@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { DEFAULT_AS_OF_DAY, DEFAULT_ASSUMPTIONS, PROJECT_LENGTH_DAYS } from '../domain/project';
-import { actionDone, statusAt } from '../domain/metrics';
+import { actionDone, latestTestAttempt, statusAt, testPassed } from '../domain/metrics';
 import type { Action, Assumptions, Dataset, Issue, Lesson, RootCause, Severity, SystemId } from '../domain/types';
 import { materialize } from './materialize';
 
@@ -33,6 +33,7 @@ interface StoreState extends Persisted {
   recordRootCause: (id: string, rc: RootCause) => void;
   addAction: (issueId: string, kind: Action['kind'], title: string, owner: string, dueInDays: number) => void;
   completeAction: (actionId: string) => void;
+  recordRetest: (issueId: string, durationMinutes: number, evidence: string) => { ok: boolean; reason?: string };
   verifyIssue: (id: string, note: string, effective: boolean) => { ok: boolean; reason?: string };
   addLesson: (issueId: string, title: string, summary: string) => void;
 }
@@ -51,7 +52,17 @@ const load = (): Persisted => {
     if (!raw) return initial();
     const p = JSON.parse(raw) as Persisted;
     if (!Array.isArray(p.issues) || !Array.isArray(p.actions) || !Array.isArray(p.lessons)) return initial();
-    return { ...initial(), ...p };
+    const defaults = initial();
+    return {
+      ...defaults, ...p,
+      issues: p.issues.map((issue) => {
+        const seed = defaults.issues.find((item) => item.id === issue.id && item.templateId === issue.templateId);
+        return issue.templateId === 'T17' && !issue.commissioningTest && seed?.commissioningTest
+          ? { ...issue, commissioningTest: seed.commissioningTest, lessonId: issue.lessonId ?? seed.lessonId } : issue;
+      }),
+      lessons: p.lessons.some((lesson) => lesson.id === 'L06') || !p.issues.some((issue) => issue.templateId === 'T17')
+        ? p.lessons : [...p.lessons, ...defaults.lessons.filter((lesson) => lesson.id === 'L06')],
+    };
   } catch {
     return initial();
   }
@@ -122,6 +133,32 @@ export const useStore = create<StoreState>((set, get) => ({
     set({ actions: actions.map((a) => (a.id === actionId ? { ...a, completedDay: asOfDay } : a)) });
   },
 
+  recordRetest: (issueId, durationMinutes, evidence) => {
+    const { issues, actions, asOfDay } = get();
+    const issue = issues.find((item) => item.id === issueId);
+    if (!issue?.commissioningTest) return { ok: false, reason: 'Commissioning test not found.' };
+    const status = statusAt(issue, asOfDay);
+    if (status !== 'actions_open' && !(status === 'verified' && !testPassed(issue, asOfDay))) {
+      return { ok: false, reason: 'Record the root cause before retesting, or reopen a legacy verification without a passing retest.' };
+    }
+    const corrective = actions.filter((action) => action.issueId === issueId && action.kind === 'corrective' && action.createdDay <= asOfDay);
+    if (!corrective.length || corrective.some((action) => !actionDone(action, asOfDay))) {
+      return { ok: false, reason: 'Complete the corrective action before retesting.' };
+    }
+    if (!Number.isFinite(durationMinutes) || durationMinutes < 0 || !evidence.trim()) {
+      return { ok: false, reason: 'Enter a non-negative duration and retest evidence.' };
+    }
+    const latest = latestTestAttempt(issue, asOfDay);
+    if (!latest) return { ok: false, reason: 'The initial test must be recorded before a retest.' };
+    const attempts = issue.commissioningTest.attempts.filter((attempt) => attempt.day <= asOfDay);
+    attempts.push({ day: asOfDay, durationMinutes, evidence: evidence.trim() });
+    set({ issues: patchIssue(issues, issueId, {
+      commissioningTest: { ...issue.commissioningTest, attempts },
+      verifiedDay: undefined, verification: undefined,
+    }) });
+    return { ok: true };
+  },
+
   verifyIssue: (id, note, effective) => {
     const { issues, actions, asOfDay } = get();
     const i = issues.find((x) => x.id === id);
@@ -130,6 +167,9 @@ export const useStore = create<StoreState>((set, get) => ({
     const mine = actions.filter((a) => a.issueId === id && a.createdDay <= asOfDay);
     if (!mine.some((a) => a.kind === 'corrective')) return { ok: false, reason: 'Add at least one corrective action.' };
     if (mine.some((a) => !actionDone(a, asOfDay))) return { ok: false, reason: 'Complete all actions before verifying.' };
+    if (i.commissioningTest && !testPassed(i, asOfDay)) return { ok: false, reason: 'A passing retest is required before verification.' };
+    if (i.commissioningTest && !effective) return { ok: false, reason: 'Confirm the fix is effective before verification.' };
+    if (i.commissioningTest && !note.trim()) return { ok: false, reason: 'Describe the verification evidence.' };
     set({ issues: patchIssue(issues, id, { verifiedDay: asOfDay, verification: { note, effective } }) });
     return { ok: true };
   },

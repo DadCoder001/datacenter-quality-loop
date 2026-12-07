@@ -8,6 +8,7 @@ export function VideoView() {
         A captioned, narrated walkthrough (about 90 seconds): the lifecycle simulation, the dashboard, one issue worked through the closed loop, and the learning view.
         All data is fictional.
       </p>
+      <p className="muted">This earlier recording calls modeled CoPQ “observed”; the app now correctly labels it as assumption-based. The video also predates the UPS evidence and handover example.</p>
       <video
         controls
         preload="metadata"

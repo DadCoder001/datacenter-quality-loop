@@ -93,7 +93,7 @@ export function DashboardView() {
       <div className="two-col">
         <Card title="Cost of poor quality">
           <div className="kpi-row">
-            <Kpi id="copq" label="Observed CoPQ" value={fmtUsd(totalCost(copq))} sub="Recorded rework, materials, retest and delay (assumption-based rates)" />
+            <Kpi id="copq" label="Modeled CoPQ" value={fmtUsd(totalCost(copq))} sub="Assumption-based rework, materials, retest and delay; not actual expenditures" />
             <Kpi id="avoided" label="Estimated cost avoided" value={fmtUsd(avoided.total)} sub="Counterfactual estimate, shown separately" tone="good" />
           </div>
           <div className="chart">

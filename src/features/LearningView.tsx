@@ -36,7 +36,7 @@ export function LearningView() {
 
       <Card title="Issue families">
         <table className="table" data-testid="family-table">
-          <thead><tr><th>Family</th><th>Issues</th><th>Repeats</th><th>Detected in</th><th>Observed CoPQ</th></tr></thead>
+          <thead><tr><th>Family</th><th>Issues</th><th>Repeats</th><th>Detected in</th><th>Modeled CoPQ</th></tr></thead>
           <tbody>
             {families.map((f) => (
               <tr key={f.family}>

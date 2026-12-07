@@ -24,6 +24,16 @@ const buildIssue = (t: Template, scenario: Scenario): Issue | null => {
     baseCost: t.base,
     delayWeight: t.delayWeight,
     source: 'seed' as const,
+    ...(t.id === 'T17' && scenario === 'on' ? {
+      commissioningTest: {
+        requirement: 'Fictional project requirement: battery supports the specified test load for at least 15 minutes.',
+        minimumMinutes: 15,
+        attempts: [
+          { day: 275, durationMinutes: 10, evidence: 'Fictional load test report LT-017: early cut-off.' },
+          { day: 314, durationMinutes: 16, evidence: 'Fictional retest report RT-017: test completed after corrective work.' },
+        ],
+      },
+    } : {}),
   };
 
   if (scenario === 'on') {

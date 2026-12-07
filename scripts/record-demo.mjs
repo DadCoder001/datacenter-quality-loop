@@ -41,8 +41,8 @@ const LINES = {
   intro: 'Quality Loop: closed-loop quality and learning for data-center delivery. Demo data, clearly labeled.',
   futures: 'Same project, two futures: closed loop OFF on the left, ON on the right.',
   earlier: 'Defects found earlier in design and site work cost far less than at commissioning.',
-  day295: 'By day 295 the closed loop has fewer open issues and lower observed cost of poor quality.',
-  handover: 'At handover: observed CoPQ and forecast schedule slip diverge. Estimated avoided cost is kept separate.',
+  day295: 'By day 295 the closed loop has fewer open issues and lower modeled cost of poor quality.',
+  handover: 'At handover: modeled CoPQ and forecast schedule slip diverge. Estimated avoided cost is kept separate.',
   dashboard: 'Dashboard: every number is derived from the issue data and the editable assumptions.',
   issue: 'One issue worked through the loop: capture, triage, 5-Whys root cause, actions, verification.',
   closure: 'Closure needs completed actions and verification evidence, not just a status change.',
@@ -157,4 +157,3 @@ const r = spawnSync(
 );
 rmSync(audioDir, { recursive: true, force: true });
 console.log('files:', readdirSync(out), 'ffmpeg exit', r.status);
-

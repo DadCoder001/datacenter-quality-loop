@@ -20,6 +20,18 @@ export const statusAt = (issue: Issue, day: number): IssueStatus => {
   return 'reported';
 };
 
+export const latestTestAttempt = (issue: Issue, day: number) =>
+  issue.commissioningTest?.attempts.filter((attempt) => attempt.day <= day)
+    .reduce<(typeof issue.commissioningTest.attempts)[number] | undefined>(
+      (latest, attempt) => !latest || attempt.day >= latest.day ? attempt : latest, undefined,
+    );
+
+export const testPassed = (issue: Issue, day: number): boolean => {
+  const attempt = latestTestAttempt(issue, day);
+  return !!issue.commissioningTest && issue.commissioningTest.attempts.filter((item) => item.day <= day).length >= 2 &&
+    !!attempt && attempt.durationMinutes >= issue.commissioningTest.minimumMinutes;
+};
+
 export const visibleIssues = (issues: Issue[], day: number): Issue[] => issues.filter((i) => i.reportedDay <= day);
 
 export const isOpen = (issue: Issue, day: number): boolean => {
@@ -60,7 +72,7 @@ export const addCost = (x: CostBreakdown, y: CostBreakdown): CostBreakdown => ({
   delay: x.delay + y.delay,
 });
 
-/** Observed CoPQ: cost recorded for issues reported by `day`. Never includes estimated avoided cost. */
+/** Modeled CoPQ for reported issues; excludes counterfactual avoided cost. */
 export const observedCoPQ = (issues: Issue[], a: Assumptions, day: number): CostBreakdown =>
   visibleIssues(issues, day).reduce((acc, i) => addCost(acc, issueCost(i, a)), emptyCost());
 

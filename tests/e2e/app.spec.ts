@@ -105,6 +105,37 @@ test('workflow guards: verification is blocked until actions are done and fields
   await expect(page.getByRole('alert')).toContainText('Enter a short title');
 });
 
+test('UPS retest evidence gates verification and equipment handover', async ({ page }) => {
+  await page.goto('/#/issue/I-017');
+  await setDay(page, 295);
+  const attempts = page.getByTestId('commissioning-attempts');
+  await expect(attempts).toContainText('10 min');
+  await expect(attempts).not.toContainText('16 min');
+  await expect(page.getByText('UPS handover item: Not ready')).toBeVisible();
+  await page.getByTestId('issue-actions').getByRole('button', { name: 'Mark done' }).first().click();
+  await page.getByTestId('issue-actions').getByRole('button', { name: 'Mark done' }).first().click();
+  await page.getByLabel('Verification evidence').fill('Review complete');
+  await page.getByRole('button', { name: 'Verify and close' }).click();
+  await expect(page.getByRole('alert')).toContainText('passing retest');
+  await page.getByLabel('Retest duration (minutes)').fill('12');
+  await page.getByLabel('Retest evidence').fill('Failed retest report');
+  await page.getByRole('button', { name: 'Record retest' }).click();
+  await page.getByRole('button', { name: 'Verify and close' }).click();
+  await expect(page.getByRole('alert')).toContainText('passing retest');
+  await page.getByLabel('Retest duration (minutes)').fill('16');
+  await page.getByLabel('Retest evidence').fill('Passing retest report');
+  await page.getByRole('button', { name: 'Record retest' }).click();
+  await page.getByRole('button', { name: 'Verify and close' }).click();
+  await expect(page.getByText('UPS handover item: Ready', { exact: true })).toBeVisible();
+  await expect(page.getByText('Battery receiving and storage checks')).toBeVisible();
+  await page.reload();
+  await expect(page.getByText('UPS handover item: Ready', { exact: true })).toBeVisible();
+  await expect(attempts).toContainText('Passing retest report');
+  await setDay(page, 294);
+  await expect(page.getByText('UPS handover item: Not ready', { exact: true })).toBeVisible();
+  await expect(attempts).not.toContainText('Passing retest report');
+});
+
 test('register filters and sorting', async ({ page }) => {
   await page.goto('/#/register');
   await setDay(page, 295);

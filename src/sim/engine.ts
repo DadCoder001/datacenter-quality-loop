@@ -94,7 +94,7 @@ export const compareSeries = (on: Dataset, off: Dataset, a: Assumptions, step = 
 
 /**
  * Estimated cost avoided by closed-loop learning, as of `day`. This is a counterfactual estimate based on the
- * stated assumptions; it is kept separate from observed CoPQ and is never added to it.
+ * stated assumptions; it is kept separate from modeled CoPQ and is never added to it.
  */
 export const estimatedAvoided = (a: Assumptions, day: number): { total: number; fromEarlierDetection: number; fromPrevention: number } => {
   const off = baselineDataset();
