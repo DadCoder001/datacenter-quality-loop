@@ -29,6 +29,8 @@ Treat it as a thinking tool, not an authority:
 - **Dashboard**: open and overdue issues, time to triage and closure, repeat-issue rate, milestones at risk, cost of poor quality (CoPQ) by detection phase.
 - **Learning view**: lessons and fictional examples of repeat issues avoided in the simulated scenario.
 - **UPS example**: a fictional project-specific battery test, failed result, corrective action, retest evidence and equipment handover item; it does not certify the facility.
+- **Walkthrough and project settings**: step through the UPS example; customize the project name, milestone names and days, and suggested issue categories. Phase boundaries and the simulated baseline remain fixed.
+- **Scenario files**: export and import the complete browser project as versioned JSON. Import validates the file before confirming replacement. Files are unencrypted and may contain sensitive evidence; use fictional or anonymized data.
 - **Editable assumptions**: cost multipliers by detection phase, delay cost, schedule overlap.
 
 ## Run it
@@ -65,7 +67,7 @@ The renderer sits behind a `SceneRenderer` interface and facility geometry is pl
 
 ## What's next
 
-I'm working on turning this into a reusable skill that can be adapted to your own data-center business (your phases, issue families, cost drivers and terminology). It is not available yet.
+I'm working on a reusable skill for adapting a scenario to a data-center business. It is not publicly available yet.
 
 ## License
 

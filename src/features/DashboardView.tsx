@@ -36,6 +36,7 @@ export function DashboardView() {
   const actions = useStore((s) => s.actions);
   const day = useStore((s) => s.asOfDay);
   const a = useStore((s) => s.assumptions);
+  const settings = useStore((s) => s.settings);
 
   const vis = useMemo(() => visibleIssues(issues, day), [issues, day]);
   const open = vis.filter((i) => isOpen(i, day));
@@ -43,7 +44,7 @@ export function DashboardView() {
   const stats = actionStats(actions, day);
   const copq = observedCoPQ(issues, a, day);
   const avoided = estimatedAvoided(a, day);
-  const forecasts = milestoneForecasts(issues, a, day);
+  const forecasts = milestoneForecasts(issues, a, day, settings.milestones);
   const atRisk = forecasts.filter((m) => m.atRisk).length;
 
   const byPhase = PHASES.map((p) => {
@@ -75,7 +76,7 @@ export function DashboardView() {
       <div className="view-head">
         <div>
           <h1>Portfolio dashboard</h1>
-          <p className="muted">Project Meridian (fictional) as of project day {day}. All figures are computed from the same records as the register and simulation.</p>
+          <p className="muted">{settings.name} as of project day {day}. Cost avoided uses the fixed fictional baseline, not custom issue edits.</p>
         </div>
       </div>
 

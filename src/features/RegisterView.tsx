@@ -13,7 +13,8 @@ function NewIssueForm({ onDone }: { onDone: (id: string | null) => void }) {
   const createIssue = useStore((s) => s.createIssue);
   const issues = useStore((s) => s.issues);
   const day = useStore((s) => s.asOfDay);
-  const families = useMemo(() => [...new Set(issues.map((i) => i.family))], [issues]);
+  const categories = useStore((s) => s.settings.issueCategories);
+  const families = useMemo(() => [...new Set([...categories, ...issues.map((i) => i.family)])], [categories, issues]);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [family, setFamily] = useState('');

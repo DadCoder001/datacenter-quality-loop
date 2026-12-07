@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CartesianGrid, Legend, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { useStore } from '../data/store';
-import { MILESTONES, PHASES, PROJECT_LENGTH_DAYS, phaseLabel, phaseOfDay } from '../domain/project';
+import { PHASES, PROJECT_LENGTH_DAYS, phaseLabel, phaseOfDay } from '../domain/project';
 import { fmtUsd } from '../domain/metrics';
 import type { Assumptions, Dataset } from '../domain/types';
 import { baselineDataset, compareSeries, estimatedAvoided, eventsFor, stateAt } from '../sim/engine';
@@ -15,6 +15,7 @@ const DAYS_PER_SECOND = 15;
 const SPEEDS = [0.5, 1, 2, 4];
 
 function Timeline({ day, onChange }: { day: number; onChange: (d: number) => void }) {
+  const milestones = useStore((s) => s.settings.milestones);
   const total = PROJECT_LENGTH_DAYS + 1;
   return (
     <div className="timeline">
@@ -24,7 +25,7 @@ function Timeline({ day, onChange }: { day: number; onChange: (d: number) => voi
             {p.label}
           </div>
         ))}
-        {MILESTONES.map((m) => (
+        {milestones.map((m) => (
           <span key={m.id} className="milestone-tick" style={{ left: `${(m.plannedDay / total) * 100}%` }} title={`${m.name} (planned day ${m.plannedDay})`}>
             ◆
           </span>
@@ -45,7 +46,8 @@ function Timeline({ day, onChange }: { day: number; onChange: (d: number) => voi
 }
 
 function ScenarioPanel({ title, subtitle, ds, day, a, variant, linkIssues }: { title: string; subtitle: string; ds: Dataset; day: number; a: Assumptions; variant: 'off' | 'on'; linkIssues: boolean }) {
-  const state = useMemo(() => stateAt(ds, day, a), [ds, day, a]);
+  const milestones = useStore((s) => s.settings.milestones);
+  const state = useMemo(() => stateAt(ds, day, a, milestones), [ds, day, a, milestones]);
   const scene = useMemo(() => buildScene(ds, day), [ds, day]);
   const events = useMemo(() => eventsFor(ds), [ds]);
   const recent = events.filter((e) => e.day <= day).slice(-5).reverse();
@@ -86,13 +88,14 @@ export function SimulationView() {
   const day = useStore((s) => s.asOfDay);
   const setDay = useStore((s) => s.setAsOfDay);
   const a = useStore((s) => s.assumptions);
+  const milestones = useStore((s) => s.settings.milestones);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(1);
   const dayRef = useRef(day);
 
   const onDs = useMemo<Dataset>(() => ({ issues, actions, lessons: [] }), [issues, actions]);
   const offDs = baselineDataset();
-  const series = useMemo(() => compareSeries(onDs, offDs, a), [onDs, offDs, a]);
+  const series = useMemo(() => compareSeries(onDs, offDs, a, 5, milestones), [onDs, offDs, a, milestones]);
   const avoided = useMemo(() => estimatedAvoided(a, day), [a, day]);
 
   useEffect(() => {
@@ -139,6 +142,7 @@ export function SimulationView() {
           <p className="muted">
             The same fictional project played twice. Left: issues are found late and lessons are not carried forward. Right:
             closed-loop learning finds them earlier and prevents repeats. Scripted and deterministic; an illustration, not a forecast.
+            The baseline and avoided-cost estimates are fixed scripted examples and do not reflect custom issue edits.
           </p>
         </div>
       </div>

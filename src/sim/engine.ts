@@ -1,4 +1,4 @@
-import { PROJECT_LENGTH_DAYS } from '../domain/project';
+import { MILESTONES, PROJECT_LENGTH_DAYS } from '../domain/project';
 import {
   actionStats,
   forecastReadyDay,
@@ -39,9 +39,9 @@ export interface SimState {
 let offCache: Dataset | null = null;
 export const baselineDataset = (): Dataset => (offCache ??= materialize('off'));
 
-export const stateAt = (ds: Dataset, day: number, a: Assumptions): SimState => {
+export const stateAt = (ds: Dataset, day: number, a: Assumptions, milestones = MILESTONES): SimState => {
   const copq = observedCoPQ(ds.issues, a, day);
-  const ready = forecastReadyDay(ds.issues, a, day);
+  const ready = forecastReadyDay(ds.issues, a, day, milestones);
   return {
     day,
     openIssues: ds.issues.filter((i) => isOpen(i, day)).length,
@@ -49,8 +49,8 @@ export const stateAt = (ds: Dataset, day: number, a: Assumptions): SimState => {
     copq,
     copqTotal: totalCost(copq),
     forecastReadyDay: ready,
-    slipDays: Math.round((ready - PROJECT_LENGTH_DAYS) * 10) / 10,
-    milestones: milestoneForecasts(ds.issues, a, day),
+    slipDays: Math.round((ready - milestones[milestones.length - 1].plannedDay) * 10) / 10,
+    milestones: milestoneForecasts(ds.issues, a, day, milestones),
     actions: actionStats(ds.actions, day),
   };
 };
@@ -82,11 +82,11 @@ export interface SeriesPoint {
   onSlip: number;
 }
 
-export const compareSeries = (on: Dataset, off: Dataset, a: Assumptions, step = 5): SeriesPoint[] => {
+export const compareSeries = (on: Dataset, off: Dataset, a: Assumptions, step = 5, milestones = MILESTONES): SeriesPoint[] => {
   const pts: SeriesPoint[] = [];
   for (let d = 0; d <= PROJECT_LENGTH_DAYS; d += step) {
-    const s1 = stateAt(on, d, a);
-    const s0 = stateAt(off, d, a);
+    const s1 = stateAt(on, d, a, milestones);
+    const s0 = stateAt(off, d, a, milestones);
     pts.push({ day: d, on: s1.copqTotal, off: s0.copqTotal, onSlip: s1.slipDays, offSlip: s0.slipDays });
   }
   return pts;

@@ -136,6 +136,44 @@ test('UPS retest evidence gates verification and equipment handover', async ({ p
   await expect(attempts).not.toContainText('Passing retest report');
 });
 
+test('guided walkthrough opens the UPS example at the selected day', async ({ page }) => {
+  await page.goto('/#/guide');
+  await expect(page.getByRole('heading', { name: 'Guided UPS walkthrough' })).toBeVisible();
+  await page.getByRole('button', { name: 'Next' }).click();
+  await page.getByRole('button', { name: 'Open UPS issue' }).click();
+  await expect(page.getByTestId('header-day')).toContainText('295');
+  await expect(page.getByTestId('issue-workspace')).toHaveAttribute('data-issue-id', 'I-017');
+});
+
+test('project settings affect forecasts and scenario exports restore data', async ({ page }) => {
+  await page.goto('/#/project');
+  await page.getByLabel('Project name').fill('Example North');
+  await page.getByLabel('Milestone M5 name').fill('Capacity available');
+  await page.getByLabel('Planned day').last().fill('350');
+  await page.getByLabel('Suggested issue categories (one per line)').fill('Power\nCooling');
+  await page.getByRole('button', { name: 'Save project settings' }).click();
+  await expect(page.getByRole('status')).toContainText('saved');
+  await expect(page.getByRole('note')).toContainText('Example North');
+  const downloadPromise = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export scenario' }).click();
+  const download = await downloadPromise;
+  const path = await download.path();
+  expect(path).not.toBeNull();
+  await page.getByLabel('Project name').fill('Changed');
+  await page.getByRole('button', { name: 'Save project settings' }).click();
+  await page.getByLabel('Import scenario JSON').setInputFiles({ name: 'invalid.json', mimeType: 'application/json', buffer: Buffer.from('{}') });
+  await expect(page.getByRole('alert')).toContainText('Invalid scenario');
+  await expect(page.getByRole('note')).toContainText('Changed');
+  page.once('dialog', (dialog) => dialog.accept());
+  await page.getByLabel('Import scenario JSON').setInputFiles(path!);
+  await expect(page.getByRole('status')).toContainText('imported');
+  await page.reload();
+  await expect(page.getByRole('note')).toContainText('Example North');
+  await expect(page.getByLabel('Planned day').last()).toHaveValue('350');
+  await page.goto('/#/dashboard');
+  await expect(page.getByText('Capacity available')).toBeVisible();
+});
+
 test('register filters and sorting', async ({ page }) => {
   await page.goto('/#/register');
   await setDay(page, 295);
@@ -184,7 +222,7 @@ test('demo video page serves a playable video', async ({ page }) => {
   await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.readyState)).toBeGreaterThan(0);
 });
 
-for (const route of ['sim', 'dashboard', 'register', 'issue/I-017', 'actions', 'learning', 'video']) {
+for (const route of ['sim', 'dashboard', 'register', 'issue/I-017', 'actions', 'learning', 'video', 'guide', 'project']) {
   test(`accessibility: no serious violations on #/${route}`, async ({ page }) => {
     await page.goto(`/#/${route}`);
     await setDay(page, 295);

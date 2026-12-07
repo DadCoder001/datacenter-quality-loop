@@ -140,8 +140,8 @@ export interface MilestoneForecast {
 }
 
 /** Forecast slip = overlap factor × delay days of issues detected at or before the milestone's phase and reported by `day`. */
-export const milestoneForecasts = (issues: Issue[], a: Assumptions, day: number): MilestoneForecast[] =>
-  MILESTONES.map((milestone) => {
+export const milestoneForecasts = (issues: Issue[], a: Assumptions, day: number, milestones = MILESTONES): MilestoneForecast[] =>
+  milestones.map((milestone) => {
     const mi = phaseIndex(milestone.phase);
     const delay = visibleIssues(issues, day)
       .filter((i) => phaseIndex(detectedPhase(i)) <= mi)
@@ -155,8 +155,8 @@ export const milestoneForecasts = (issues: Issue[], a: Assumptions, day: number)
     };
   });
 
-export const forecastReadyDay = (issues: Issue[], a: Assumptions, day: number): number => {
-  const forecasts = milestoneForecasts(issues, a, day);
+export const forecastReadyDay = (issues: Issue[], a: Assumptions, day: number, milestones = MILESTONES): number => {
+  const forecasts = milestoneForecasts(issues, a, day, milestones);
   return forecasts[forecasts.length - 1]?.forecastDay ?? PROJECT_LENGTH_DAYS;
 };
 

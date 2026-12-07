@@ -3,6 +3,7 @@ import { DEFAULT_AS_OF_DAY, DEFAULT_ASSUMPTIONS, PROJECT_LENGTH_DAYS } from '../
 import { actionDone, latestTestAttempt, statusAt, testPassed } from '../domain/metrics';
 import type { Action, Assumptions, Dataset, Issue, Lesson, RootCause, Severity, SystemId } from '../domain/types';
 import { materialize } from './materialize';
+import { defaultSettings, scenarioSchema, settingsSchema, type ProjectSettings, type ScenarioFile } from './scenario';
 
 const STORAGE_KEY = 'quality-loop-mvp-v1';
 
@@ -21,6 +22,7 @@ export interface NewIssueInput {
 interface Persisted extends Dataset {
   asOfDay: number;
   assumptions: Assumptions;
+  settings: ProjectSettings;
 }
 
 interface StoreState extends Persisted {
@@ -28,6 +30,8 @@ interface StoreState extends Persisted {
   setAssumptions: (a: Assumptions) => void;
   resetAssumptions: () => void;
   resetAll: () => void;
+  setSettings: (settings: ProjectSettings) => void;
+  importScenario: (scenario: ScenarioFile) => void;
   createIssue: (input: NewIssueInput) => string;
   triageIssue: (id: string, owner: string, severity: Severity) => void;
   recordRootCause: (id: string, rc: RootCause) => void;
@@ -40,11 +44,11 @@ interface StoreState extends Persisted {
 
 const clampDay = (d: number): number => Math.max(0, Math.min(PROJECT_LENGTH_DAYS, Math.round(d)));
 
-const initial = (): Persisted => ({
-  ...materialize('on'),
-  asOfDay: DEFAULT_AS_OF_DAY,
-  assumptions: DEFAULT_ASSUMPTIONS,
-});
+const initial = (): Persisted => {
+  const dataset = materialize('on');
+  return { ...dataset, asOfDay: DEFAULT_AS_OF_DAY, assumptions: DEFAULT_ASSUMPTIONS,
+    settings: defaultSettings(dataset.issues.map((issue) => issue.family)) };
+};
 
 const load = (): Persisted => {
   try {
@@ -54,13 +58,13 @@ const load = (): Persisted => {
     if (!Array.isArray(p.issues) || !Array.isArray(p.actions) || !Array.isArray(p.lessons)) return initial();
     const defaults = initial();
     return {
-      ...defaults, ...p,
+      ...defaults, ...p, settings: settingsSchema.safeParse(p.settings).success ? p.settings : defaults.settings,
       issues: p.issues.map((issue) => {
         const seed = defaults.issues.find((item) => item.id === issue.id && item.templateId === issue.templateId);
-        return issue.templateId === 'T17' && !issue.commissioningTest && seed?.commissioningTest
+        return !p.settings && issue.templateId === 'T17' && !issue.commissioningTest && seed?.commissioningTest
           ? { ...issue, commissioningTest: seed.commissioningTest, lessonId: issue.lessonId ?? seed.lessonId } : issue;
       }),
-      lessons: p.lessons.some((lesson) => lesson.id === 'L06') || !p.issues.some((issue) => issue.templateId === 'T17')
+      lessons: p.settings || p.lessons.some((lesson) => lesson.id === 'L06') || !p.issues.some((issue) => issue.templateId === 'T17')
         ? p.lessons : [...p.lessons, ...defaults.lessons.filter((lesson) => lesson.id === 'L06')],
     };
   } catch {
@@ -77,10 +81,19 @@ export const useStore = create<StoreState>((set, get) => ({
   setAssumptions: (assumptions) => set({ assumptions }),
   resetAssumptions: () => set({ assumptions: DEFAULT_ASSUMPTIONS }),
   resetAll: () => set(initial()),
+  setSettings: (settings) => set({ settings: settingsSchema.parse(settings) }),
+  importScenario: (scenario) => {
+    const state = scenarioSchema.parse(scenario);
+    const persisted: Persisted = { settings: state.settings, assumptions: state.assumptions, asOfDay: state.asOfDay,
+      issues: state.issues, actions: state.actions, lessons: state.lessons };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(persisted));
+    set(persisted);
+  },
 
   createIssue: (input) => {
     const { issues, asOfDay } = get();
-    const n = issues.filter((i) => i.source === 'user').length + 1;
+    let n = 1;
+    while (issues.some((i) => i.id === `U-${String(n).padStart(3, '0')}`)) n++;
     const id = `U-${String(n).padStart(3, '0')}`;
     const labor = Math.max(0, input.estimatedLaborUsd);
     const issue: Issue = {
@@ -121,7 +134,8 @@ export const useStore = create<StoreState>((set, get) => ({
     const { actions, asOfDay, issues } = get();
     const i = issues.find((x) => x.id === issueId);
     if (!i || i.reportedDay > asOfDay) return;
-    const n = actions.filter((a) => a.issueId === issueId).length + 1;
+    let n = 1;
+    while (actions.some((a) => a.id === `${issueId}-A${n}`)) n++;
     const action: Action = {
       id: `${issueId}-A${n}`, issueId, kind, title, owner, createdDay: asOfDay, dueDay: asOfDay + Math.max(1, dueInDays),
     };
@@ -178,14 +192,16 @@ export const useStore = create<StoreState>((set, get) => ({
     const { issues, lessons } = get();
     const i = issues.find((x) => x.id === issueId);
     if (!i) return;
-    const lesson: Lesson = { id: `L-${String(lessons.length + 1).padStart(2, '0')}U`, title, summary, family: i.family, sourceIssueId: issueId };
+    let n = 1;
+    while (lessons.some((lesson) => lesson.id === `L-${String(n).padStart(2, '0')}U`)) n++;
+    const lesson: Lesson = { id: `L-${String(n).padStart(2, '0')}U`, title, summary, family: i.family, sourceIssueId: issueId };
     set({ lessons: [...lessons, lesson], issues: patchIssue(issues, issueId, { lessonId: lesson.id }) });
   },
 }));
 
 useStore.subscribe((s) => {
   try {
-    const p: Persisted = { issues: s.issues, actions: s.actions, lessons: s.lessons, asOfDay: s.asOfDay, assumptions: s.assumptions };
+    const p: Persisted = { issues: s.issues, actions: s.actions, lessons: s.lessons, asOfDay: s.asOfDay, assumptions: s.assumptions, settings: s.settings };
     localStorage.setItem(STORAGE_KEY, JSON.stringify(p));
   } catch {
     /* storage unavailable: continue in memory */
